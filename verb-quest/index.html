@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verb Quest 🎤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: warm, encouraging study game for a beginner; playful but tidy.
+IDEA: a deck of hand-held vocabulary cards (tango cards) on a ring, flipped one by one.
+PICTURE: the big word card itself, with a sakura-petal progress trail.
+COLOUR and TYPE: Genki-page pink as dominant, deep ink plum support, fresh green for correct, coral for wrong; Zen Maru Gothic for kana, Nunito for English.
+LAYOUT: one centred column: title + progress, big card, three answer buttons, round summary below.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#fbe3e4,#2a1720);--card:light-dark(#fffaf8,#3b2430);--ink:light-dark(#3a1f2b,#fbeef0);
+--soft:light-dark(#8a5a68,#d9b3bf);--pink:light-dark(#e8607a,#ff8aa2);--pinkbg:light-dark(#f6c3cb,#5a3040);
+--ok:light-dark(#2f9e5f,#5fd391);--okbg:light-dark(#dcf5e6,#1f4632);--ng:light-dark(#d9483b,#ff8574);--ngbg:light-dark(#fde0dc,#4d2420);
+--line:light-dark(#efc9cf,#5a3a47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:620px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,16px) 48px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:900 clamp(26px,5vw,36px)/1.05 "Zen Maru Gothic",sans-serif;margin:0;text-wrap:balance}
+h1 small{display:block;font:700 15px/1.3 Nunito,sans-serif;color:var(--soft);margin-top:6px}
+.count{font-weight:800;font-size:15px;color:var(--soft);white-space:nowrap}
+.count b{color:var(--pink);font-size:22px}
+.trail{display:flex;flex-wrap:wrap;gap:3px;margin:16px 0 22px}
+.trail i{width:9px;height:9px;border-radius:9px 0 9px 0;background:var(--line);transition:background .3s}
+.trail i.on{background:var(--pink)}
+.card{background:var(--card);border-radius:22px;padding:28px 22px 24px;box-shadow:0 2px 0 var(--line),0 18px 40px -24px rgba(90,30,50,.45);position:relative;text-align:center;border:2px solid var(--line)}
+.card::before{content:"";position:absolute;top:14px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:3px solid var(--line);background:var(--bg)}
+.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--soft);margin-bottom:8px}
+.combo{color:var(--pink)}
+.word{font:900 clamp(40px,11vw,68px)/1.15 "Zen Maru Gothic",sans-serif;margin:18px 0 6px;letter-spacing:.02em;overflow-wrap:anywhere}
+.romaji{min-height:28px;font-size:17px;color:var(--soft);font-weight:700}
+.hint{font:inherit;font-size:14px;font-weight:700;color:var(--pink);background:none;border:0;padding:8px 12px;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.opts{display:grid;gap:10px;margin-top:18px}
+.opt{font:800 18px/1.3 Nunito,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px 16px;min-height:56px;cursor:pointer;text-align:left;display:flex;gap:12px;align-items:center;transition:transform .12s,background .2s,border-color .2s}
+.opt span{flex:none;width:28px;height:28px;border-radius:50%;background:var(--pinkbg);display:grid;place-items:center;font-size:14px}
+.opt:hover:not(:disabled){border-color:var(--pink);transform:translateY(-1px)}
+.opt:focus-visible,.btn:focus-visible,.hint:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.opt:disabled{cursor:default}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.ok span{background:var(--ok);color:#fff}
+.opt.ng{background:var(--ngbg);border-color:var(--ng)}
+.opt.ng span{background:var(--ng);color:#fff}
+.feedback{min-height:52px;margin-top:14px;font-weight:800;font-size:16px}
+.feedback.ok{color:var(--ok)}.feedback.ng{color:var(--ng)}
+.btn{font:800 17px/1 Nunito,sans-serif;background:var(--pink);color:#fff;border:0;border-radius:999px;padding:0 26px;min-height:50px;cursor:pointer}
+.btn.ghost{background:none;color:var(--soft);border:2px solid var(--line)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.screen h2{font:900 clamp(28px,6vw,40px)/1.1 "Zen Maru Gothic",sans-serif;margin:6px 0 10px}
+.screen p{margin:0 auto 6px;max-width:44ch;color:var(--soft);font-weight:700}
+.big{font:900 clamp(44px,12vw,72px)/1 Nunito,sans-serif;color:var(--pink);margin:14px 0 4px}
+.miss{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px;text-align:left}
+.miss li{display:flex;justify-content:space-between;gap:12px;background:var(--ngbg);border-radius:10px;padding:8px 12px;font-weight:700}
+.miss li b{font-family:"Zen Maru Gothic",sans-serif;font-size:18px}
+.foot{margin-top:22px;text-align:center;font-size:13px;color:var(--soft)}
+.foot button{font:inherit;color:var(--soft);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 8px}
+.dialog{margin-top:12px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.petal{position:fixed;top:-20px;width:14px;height:14px;border-radius:14px 0 14px 0;background:var(--pink);opacity:.85;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+.card.pop{animation:pop .25s ease-out}
+@media (prefers-reduced-motion:reduce){.petal{display:none}.card.pop{animation:none}.opt{transition:none}}
+.sentence{font:900 clamp(28px,7vw,44px)/1.3 "Zen Maru Gothic",sans-serif;margin:16px 0 4px;overflow-wrap:anywhere}
+.blank{display:inline-block;min-width:3.2em;border-bottom:4px solid var(--pink);color:var(--pink)}
+.en{font-weight:800;font-size:18px;color:var(--soft);margin-top:4px}
+.prompt{font:800 15px/1.3 Nunito,sans-serif;color:var(--pink);margin-top:2px}
+.say{font:900 clamp(24px,6vw,34px)/1.25 Nunito,sans-serif;margin:18px 0 6px}
+.answer{margin-top:14px;padding:14px;border-radius:14px;background:var(--pinkbg)}
+.answer b{display:block;font:900 clamp(26px,7vw,38px)/1.3 "Zen Maru Gothic",sans-serif}
+.speak{font:800 15px Nunito,sans-serif;background:none;border:2px solid var(--line);color:var(--ink);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;margin-top:8px}
+.btn.okb{background:var(--ok)}.btn.ngb{background:var(--ng)}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--pinkbg);color:var(--ink)}
+.mic{width:88px;height:88px;border-radius:50%;border:0;background:var(--pink);color:#fff;font-size:38px;cursor:pointer;box-shadow:0 8px 20px -8px var(--pink);margin:14px auto 6px;display:grid;place-items:center}
+.mic.on{animation:pulse 1s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--pink)}70%{box-shadow:0 0 0 18px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.heard{min-height:26px;font-weight:800;color:var(--soft)}
+.linkbtn{font:700 14px Nunito,sans-serif;background:none;border:0;color:var(--soft);text-decoration:underline;cursor:pointer;min-height:44px}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>どうし Verb Quest 🎤<small>Object + を + Verb · speaking edition</small></h1>
+    <div class="count"><b id="mastered">0</b> / <span id="total">0</span> cleared</div>
+  </header>
+  <div class="trail" id="trail" aria-hidden="true"></div>
+  <main id="app"></main>
+  <div class="foot">Your progress is saved in this browser. <button id="resetBtn" type="button">Start over</button><div id="resetBox"></div></div>
+</div>
+<script>
+{
+const V=[
+["たべます","tabemasu","to eat","ru"],["のみます","nomimasu","to drink","u"],["みます","mimasu","to see; to look at; to watch","ru"],["よみます","yomimasu","to read","u"],["かきます","kakimasu","to write; to draw","u"],["はなします","hanashimasu","to speak; to talk","u"],["ききます","kikimasu","to listen","u"],["かいます","kaimasu","to buy","u"],["つくります","tsukurimasu","to make","u"],["ねます","nemasu","to sleep","ru"],["おきます","okimasu","to wake up","ru"],["します","shimasu","to do","irr"],["りょうりします","ryoorishimasu","to cook","irr"],["そうじします","soojishimasu","to clean","irr"],["せんたくします","sentakushimasu","to do laundry","irr"]
+].map((v,i)=>({id:"v"+i,kind:"verb",jp:v[0],ro:v[1],en:v[2]}));
+const S=[
+["すし","sushi","たべます","I eat sushi."],["コーヒー","koohii","のみます","I drink coffee."],["ミラー","miraa","みます","I look at a mirror."],["まんが","manga","よみます","I read manga."],["ひらがな","hiragana","かきます","I write hiragana."],["にほんご","nihongo","はなします","I speak Japanese."],["ジャズ","jazu","ききます","I listen to jazz."],["カイト","kaito","かいます","I buy a kite."],["クッキー","kukkii","つくります","I make cookies."],["たまご","tamago","りょうりします","I cook eggs."],["トイレ","toire","そうじします","I clean the restroom."],["セーター","seetaa","せんたくします","I do laundry for sweaters."]
+].map((x,i)=>{const v=V.find(v=>v.jp===x[2]);return {id:"s"+i,kind:"sent",obj:x[0],objRo:x[1],verb:v,en:x[3],jp:x[0]+" を "+x[2],ro:x[1]+" o "+v.ro}});
+const VV={"たべます":["食べます"],"のみます":["飲みます"],"みます":["見ます","観ます"],"よみます":["読みます"],"かきます":["書きます","描きます"],"はなします":["話します"],"ききます":["聞きます","聴きます"],"かいます":["買います"],"つくります":["作ります","造ります"],"ねます":["寝ます"],"おきます":["起きます"],"します":[],"りょうりします":["料理します"],"そうじします":["掃除します"],"せんたくします":["洗濯します"]};
+const OV={"すし":["寿司","鮨"],"コーヒー":["珈琲"],"ミラー":[],"まんが":["漫画"],"ひらがな":["平仮名"],"にほんご":["日本語"],"ジャズ":[],"カイト":[],"クッキー":[],"たまご":["卵","玉子"],"トイレ":[],"セーター":[]};
+const norm=t=>t.replace(/[\s。、．，.,!！?？「」]/g,"").replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+V.forEach(v=>v.ok=[v.jp,...VV[v.jp]].map(norm));
+S.forEach(x=>{const os=[x.obj,...OV[x.obj]].map(norm);x.ok=[];os.forEach(o=>x.verb.ok.forEach(vb=>x.ok.push(o+"を"+vb)))});
+const ALL=[...V,...S];
+const SR=(()=>{try{return window.SpeechRecognition||window.webkitSpeechRecognition||null}catch(e){return null}})();
+let micBroken=false;
+const ROUND=10, KEY="verb-quest-mic-v1";
+const $=s=>document.querySelector(s), app=$("#app");
+let mem=new Set(), st={};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&Array.isArray(s.m))mem=new Set(s.m);}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({m:[...mem]}))}catch(e){}};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const left=()=>ALL.filter(w=>!mem.has(w.id));
+let jaVoice=null;
+function loadVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));
+  const rank=v=>{const n=v.name;return /Natural|Online/i.test(n)?0:/Google/i.test(n)?1:/(Enhanced|Premium|拡張)/i.test(n)?2:/(O-ren|Kyoko|Hattori)/i.test(n)?3:9};
+  vs.sort((a,b)=>rank(a)-rank(b));jaVoice=vs[0]||null}catch(e){}}
+try{loadVoice();speechSynthesis.onvoiceschanged=loadVoice}catch(e){}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/ /g,""));u.lang="ja-JP";if(jaVoice)u.voice=jaVoice;u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+const canSpeak=()=>{try{return "speechSynthesis" in window}catch(e){return false}};
+$("#total").textContent=ALL.length;
+$("#trail").innerHTML=ALL.map(()=>"<i></i>").join("");
+function stats(){$("#mastered").textContent=mem.size;[...$("#trail").children].forEach((el,i)=>el.classList.toggle("on",i<mem.size))}
+function verbOpts(correct,field){
+  const others=shuffle(V.filter(v=>v.id!==correct.id)).slice(0,2);
+  return shuffle([correct,...others]);
+}
+function home(){
+  stats();const n=left().length;
+  if(n===0)return clear();
+  const fresh=mem.size===0;
+  app.innerHTML=`<section class="card screen">
+    <h2>${fresh?"Let's learn verbs!":"Welcome back!"}</h2>
+    <p>15 verbs and 12 example sentences with を. You'll pick meanings, fill in the verb, and say words and sentences into the microphone.</p>
+    <p style="font-size:14px">🎤 Works best in Chrome. Please allow the microphone when asked.</p><p>Items you get right are cleared for good. Missed ones come back next time. Clear all ${ALL.length} to win!</p>
+    <div class="big">${n}</div><p>items left</p>
+    <div class="row"><button class="btn" id="go" type="button">${fresh?"Start":"Continue"} (${Math.min(ROUND,n)} questions)</button></div>
+  </section>`;
+  $("#go").onclick=start;$("#go").focus();
+}
+function start(){st={q:shuffle(left()).slice(0,ROUND),i:0,right:0,miss:[],combo:0};ask()}
+function shell(inner,cat){
+  return `<section class="card pop" aria-live="polite">
+    <div class="meta"><span>${st.i+1} / ${st.q.length} · ${cat}</span><span class="combo">${st.combo>1?st.combo+" in a row!":""}</span></div>${inner}
+    <div class="feedback" id="fb"></div></section>`;
+}
+function ask(){
+  const it=st.q[st.i];
+  const r=Math.random();
+  if(SR&&!micBroken&&((it.kind==="verb"&&r<.34)||(it.kind==="sent"&&r<.5)))return micQ(it);
+  if(it.kind==="verb"){
+    if(Math.random()<.5){ // JP -> EN
+      const o=verbOpts(it);
+      app.innerHTML=shell(`<div class="prompt">What does this verb mean?</div>
+        <div class="word" lang="ja">${it.jp}</div>
+        <div class="romaji" id="ro"><button class="hint" id="hint" type="button">Show romaji hint</button></div>
+        ${canSpeak()?`<button class="speak" id="sp" type="button">🔊 Listen</button>`:""}
+        <div class="opts">${o.map((x,k)=>`<button class="opt" type="button" data-id="${x.id}"><span>${"ABC"[k]}</span>${x.en}</button>`).join("")}</div>`,"Verb");
+      $("#hint").onclick=()=>{$("#ro").textContent=it.ro};
+    }else{ // EN -> JP
+      const o=verbOpts(it);
+      app.innerHTML=shell(`<div class="prompt">Which verb means…</div>
+        <div class="say">${it.en}</div>
+        <div class="opts">${o.map((x,k)=>`<button class="opt" type="button" data-id="${x.id}" lang="ja"><span>${"ABC"[k]}</span>${x.jp}</button>`).join("")}</div>`,"Verb");
+    }
+    const sp=$("#sp");if(sp)sp.onclick=()=>say(it.jp);
+    document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>pick(it,b,it.id));
+  }else if(Math.random()<.5){ // fill in
+    const o=verbOpts(it.verb);
+    app.innerHTML=shell(`<div class="prompt">Fill in the verb</div>
+      <div class="sentence" lang="ja">${it.obj} を <span class="blank">？</span></div>
+      <div class="en">${it.en}</div>
+      <div class="romaji" id="ro"><button class="hint" id="hint" type="button">Show romaji hint</button></div>
+      <div class="opts">${o.map((x,k)=>`<button class="opt" type="button" data-id="${x.id}" lang="ja"><span>${"ABC"[k]}</span>${x.jp}</button>`).join("")}</div>`,"Sentence");
+    $("#hint").onclick=()=>{$("#ro").textContent=it.objRo+" o …"};
+    document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>pick(it,b,it.verb.id));
+  }else{ selfCheck(it); }
+}
+function micQ(it){
+  const isV=it.kind==="verb";
+  app.innerHTML=shell(`<div class="prompt">🎤 Say it in Japanese!</div>
+    <div class="say">${it.en}</div>
+    ${isV?"":`<div class="romaji">Hint: <span class="tag" lang="ja">${it.obj}</span> を …</div>`}
+    <button class="mic" id="mic" type="button" aria-label="Tap and speak">🎤</button>
+    <div class="heard" id="heard">Tap the mic and speak</div>
+    <button class="linkbtn" id="skip" type="button">Can't speak now? Check it yourself</button>
+    <div id="ans"></div>`,"Speaking");
+  let tries=0,busy=false;
+  $("#skip").onclick=()=>selfCheck(it);
+  $("#mic").onclick=()=>{
+    if(busy)return;
+    let rec;try{rec=new SR()}catch(e){micBroken=true;return selfCheck(it)}
+    rec.lang="ja-JP";rec.interimResults=true;rec.maxAlternatives=5;
+    busy=true;$("#mic").classList.add("on");$("#heard").textContent="Listening…";
+    let finals=[],got=false;
+    rec.onresult=e=>{const res=e.results[e.results.length-1];$("#heard").textContent="Heard: "+res[0].transcript;
+      if(res.isFinal){got=true;for(let k=0;k<res.length;k++)finals.push(res[k].transcript)}};
+    rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){micBroken=true;busy=false;$("#heard").textContent="The microphone isn't available, so let's check it yourself.";setTimeout(()=>selfCheck(it),900)}};
+    rec.onend=()=>{
+      $("#mic")&&$("#mic").classList.remove("on");busy=false;
+      if(micBroken)return;
+      if(!got){$("#heard").textContent="I didn't catch that. Tap the mic and try again.";return}
+      const ok=finals.some(t=>it.ok.includes(norm(t)));
+      tries++;
+      if(ok){$("#mic").disabled=true;$("#skip").remove();showAns(it);say(it.jp);result(it,true,true)}
+      else if(tries<2){$("#heard").textContent="Heard: “"+finals[0]+"” — not quite. Try once more!"}
+      else{$("#mic").disabled=true;$("#skip").remove();$("#heard").textContent="Heard: “"+finals[0]+"”";showAns(it);say(it.jp);result(it,false,true)}
+    };
+    try{rec.start()}catch(e){busy=false;$("#mic").classList.remove("on")}
+  };
+}
+function showAns(it){$("#ans").innerHTML=`<div class="answer"><b lang="ja">${it.jp}</b>${it.ro}<br>${canSpeak()?`<button class="speak" id="sp2" type="button">🔊 Listen</button>`:""}</div>`;const b=$("#sp2");if(b)b.onclick=()=>say(it.jp)}
+function selfCheck(it){
+  app.innerHTML=shell(`<div class="prompt">🗣️ Say it out loud in Japanese!</div>
+    <div class="say">${it.en}</div>
+    ${it.kind==="sent"?`<div class="romaji">Hint: <span class="tag" lang="ja">${it.obj}</span> を …</div>`:""}
+    <div class="row"><button class="btn" id="show" type="button">I said it — show answer</button></div>
+    <div id="ans"></div>`,"Speaking");
+  $("#show").onclick=()=>{
+    $("#show").parentElement.remove();showAns(it);say(it.jp);
+    $("#ans").insertAdjacentHTML("beforeend",`<p style="margin-top:12px;font-weight:800">Did you say it correctly?</p>
+      <div class="row" style="margin-top:8px"><button class="btn okb" id="y" type="button">Yes, I got it!</button><button class="btn ngb" id="n" type="button">Not yet</button></div>`);
+    $("#y").onclick=()=>result(it,true);$("#n").onclick=()=>result(it,false);$("#y").focus();
+  };
+}
+function pick(it,b,correctId){
+  const ok=b.dataset.id===correctId;
+  document.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.id===correctId)x.classList.add("ok")});
+  if(!ok)b.classList.add("ng");
+  if(canSpeak())say(it.jp);
+  const ro=$("#ro");if(ro)ro.textContent=it.ro;
+  result(it,ok,true);
+}
+function result(it,ok,fromPick){
+  const fb=$("#fb");
+  if(ok){st.right++;st.combo++;mem.add(it.id);save();stats();fb.className="feedback ok";fb.textContent=["Correct!","Nice!","Great job!","Perfect!","すごい！"][Math.random()*5|0]}
+  else{st.combo=0;st.miss.push(it);fb.className="feedback ng";fb.innerHTML=`Not quite — <span lang="ja">${it.jp}</span> (${it.ro}) = “${it.kind==="verb"?it.en:it.en}”<br>It will come back next time.`}
+  if(!fromPick){const a=$("#ans .row");if(a)a.remove()}
+  const nb=document.createElement("div");nb.className="row";
+  nb.innerHTML=`<button class="btn" id="next" type="button">${st.i+1<st.q.length?"Next":"See results"}</button>`;
+  fb.after(nb);$("#next").onclick=()=>{st.i++;st.i<st.q.length?ask():summary()};$("#next").focus();
+}
+function summary(){
+  stats();const n=left().length;
+  if(n===0)return clear();
+  const perfect=st.miss.length===0;if(perfect)petals(30);
+  app.innerHTML=`<section class="card screen pop">
+    <h2>${perfect?"Perfect round!":"Round complete"}</h2>
+    <div class="big">${st.right} / ${st.q.length}</div><p>correct this round · ${n} items left</p>
+    ${st.miss.length?`<p style="margin-top:14px">To review (they'll come back):</p><ul class="miss">${st.miss.map(w=>`<li><b lang="ja">${w.jp}</b><span>${w.en}</span></li>`).join("")}</ul>`:""}
+    <div class="row"><button class="btn" id="go" type="button">Next round</button><button class="btn ghost" id="stop" type="button">Done for today</button></div>
+  </section>`;
+  $("#go").onclick=start;$("#stop").onclick=home;$("#go").focus();
+}
+function clear(){
+  petals(70);
+  app.innerHTML=`<section class="card screen pop">
+    <h2>🎉 Game Clear!</h2><div class="big">${ALL.length} / ${ALL.length}</div>
+    <p>You cleared all the verbs and sentences. すごい！ Show this screen to your teacher in the next lesson.</p>
+    <div class="row"><button class="btn" id="again" type="button">Play again from the start</button></div></section>`;
+  $("#again").onclick=()=>{mem.clear();save();home()};
+}
+function petals(n){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  for(let i=0;i<n;i++){const p=document.createElement("i");p.className="petal";p.style.left=Math.random()*100+"vw";p.style.animationDuration=(2.5+Math.random()*2.5)+"s";p.style.animationDelay=Math.random()*1.2+"s";document.body.appendChild(p);setTimeout(()=>p.remove(),6500)}
+}
+$("#resetBtn").onclick=()=>{
+  $("#resetBox").innerHTML=`<div class="dialog">Reset all progress?<div class="row" style="margin-top:10px"><button class="btn" id="yes" type="button">Yes, reset</button><button class="btn ghost" id="no" type="button">Cancel</button></div></div>`;
+  $("#yes").onclick=()=>{mem.clear();save();$("#resetBox").innerHTML="";home()};
+  $("#no").onclick=()=>{$("#resetBox").innerHTML=""};
+};
+home();
+}
+</script>
+</body>
+</html>
