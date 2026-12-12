@@ -83,6 +83,11 @@ h1 small{display:block;font:700 15px/1.3 Nunito,sans-serif;color:var(--soft);mar
 .heard{min-height:26px;font-weight:800;color:var(--soft)}
 .linkbtn{font:700 14px Nunito,sans-serif;background:none;border:0;color:var(--soft);text-decoration:underline;cursor:pointer;min-height:44px}
 @media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.typebox{display:flex;gap:8px;margin-top:10px}
+.typebox input{flex:1;font:700 18px "Zen Maru Gothic",sans-serif;padding:0 12px;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.typebox input:focus{outline:3px solid var(--pink);outline-offset:1px}
+.typebox .btn{padding:0 18px}
+.or{font-size:13px;font-weight:700;color:var(--soft);margin-top:12px}
 </style>
 </head>
 <body>
@@ -157,7 +162,7 @@ function shell(inner,cat){
 function ask(){
   const it=st.q[st.i];
   const r=Math.random();
-  if(SR&&!micBroken&&((it.kind==="verb"&&r<.34)||(it.kind==="sent"&&r<.5)))return micQ(it);
+  if(((it.kind==="verb"&&r<.34)||(it.kind==="sent"&&r<.5)))return micQ(it);
   if(it.kind==="verb"){
     if(Math.random()<.5){ // JP -> EN
       const o=verbOpts(it);
@@ -193,11 +198,22 @@ function micQ(it){
     ${isV?"":`<div class="romaji">Hint: <span class="tag" lang="ja">${it.obj}</span> を …</div>`}
     <button class="mic" id="mic" type="button" aria-label="Tap and speak">🎤</button>
     <div class="heard" id="heard">Tap the mic and speak</div>
+    <div class="or">or answer with your keyboard's 🎤 dictation (or type it):</div>
+    <form class="typebox" id="tf"><input id="ti" lang="ja" autocomplete="off" autocapitalize="off" placeholder="Tap here, then tap 🎤 on the keyboard"><button class="btn" type="submit">Check</button></form>
     <button class="linkbtn" id="skip" type="button">Can't speak now? Check it yourself</button>
     <div id="ans"></div>`,"Speaking");
   let tries=0,busy=false;
   $("#skip").onclick=()=>selfCheck(it);
   let cur=null;
+  const judge=heard=>{
+    const ok=heard.some(t=>it.ok.includes(norm(t)));
+    tries++;
+    const fin=()=>{const mc=$("#mic");if(mc)mc.disabled=true;const f=$("#tf");if(f)f.remove();const o=document.querySelector(".or");if(o)o.remove();const sk=$("#skip");if(sk)sk.remove();showAns(it)};
+    if(ok){fin();sayLater(it.jp);result(it,true,true)}
+    else if(tries<2){$("#heard").textContent="Heard: “"+heard[0]+"” — not quite. Try once more!"}
+    else{fin();$("#heard").textContent="Heard: “"+heard[0]+"”";sayLater(it.jp);result(it,false,true)}
+  };
+  $("#tf").onsubmit=e=>{e.preventDefault();const v=$("#ti").value.trim();if(!v)return;$("#ti").value="";$("#ti").blur();judge([v])};
   $("#mic").onclick=()=>{
     if(busy){try{cur&&cur.stop()}catch(e){}return}
     try{speechSynthesis.cancel()}catch(e){}
@@ -208,21 +224,18 @@ function micQ(it){
     rec.onstart=()=>{$("#heard").textContent="Listening… speak now! (tap the mic again when you finish)";timer=setTimeout(()=>{try{rec.stop()}catch(e){}},8000)};
     rec.onresult=e=>{const res=e.results[e.results.length-1];last=res[0].transcript;$("#heard").textContent="Heard: "+last;
       if(res.isFinal){got=true;for(let k=0;k<res.length;k++)finals.push(res[k].transcript)}};
-    rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){micBroken=true;busy=false;$("#heard").textContent="The microphone isn't available, so let's check it yourself.";setTimeout(()=>selfCheck(it),900)}};
+    rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){micBroken=true;busy=false;$("#heard").textContent="The microphone isn't available here. Please use the keyboard below.";const m=$("#mic");if(m)m.remove()}};
     rec.onend=()=>{
       clearTimeout(timer);cur=null;
-      $("#mic")&&$("#mic").classList.remove("on");busy=false;
+      const mc=$("#mic");if(mc)mc.classList.remove("on");busy=false;
       if(micBroken)return;
       if(!got&&last){got=true;finals.push(last)}
       if(!got){$("#heard").textContent="I didn't hear anything. Tap the mic, wait for “speak now”, then talk.";return}
-      const ok=finals.some(t=>it.ok.includes(norm(t)));
-      tries++;
-      if(ok){$("#mic").disabled=true;$("#skip").remove();showAns(it);sayLater(it.jp);result(it,true,true)}
-      else if(tries<2){$("#heard").textContent="Heard: “"+finals[0]+"” — not quite. Try once more!"}
-      else{$("#mic").disabled=true;$("#skip").remove();$("#heard").textContent="Heard: “"+finals[0]+"”";showAns(it);sayLater(it.jp);result(it,false,true)}
+      judge(finals);
     };
     try{rec.start()}catch(e){busy=false;cur=null;$("#mic").classList.remove("on");$("#heard").textContent="The mic didn't start. Please tap it again."}
   };
+  if(!SR||micBroken){$("#mic").remove();$("#heard").textContent="Answer with your keyboard's 🎤 dictation or by typing.";const o=document.querySelector(".or");if(o)o.remove()}
 }
 function showAns(it){$("#ans").innerHTML=`<div class="answer"><b lang="ja">${it.jp}</b>${it.ro}<br>${canSpeak()?`<button class="speak" id="sp2" type="button">🔊 Listen</button>`:""}</div>`;const b=$("#sp2");if(b)b.onclick=()=>say(it.jp)}
 function selfCheck(it){
