@@ -123,7 +123,10 @@ function loadVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^ja/i.t
   const rank=v=>{const n=v.name;return /Natural|Online/i.test(n)?0:/Google/i.test(n)?1:/(Enhanced|Premium|拡張)/i.test(n)?2:/(O-ren|Kyoko|Hattori)/i.test(n)?3:9};
   vs.sort((a,b)=>rank(a)-rank(b));jaVoice=vs[0]||null}catch(e){}}
 try{loadVoice();speechSynthesis.onvoiceschanged=loadVoice}catch(e){}
-function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/ /g,""));u.lang="ja-JP";if(jaVoice)u.voice=jaVoice;u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+function say(t){try{const ss=speechSynthesis;if(ss.speaking||ss.pending)ss.cancel();ss.resume();if(!jaVoice)loadVoice();const u=new SpeechSynthesisUtterance(t.replace(/ /g,""));u.lang="ja-JP";if(jaVoice)u.voice=jaVoice;u.rate=.95;u.volume=1;ss.speak(u)}catch(e){}}
+function sayLater(t){setTimeout(()=>say(t),450)}
+let ttsUnlocked=false;
+document.addEventListener("click",()=>{if(ttsUnlocked)return;ttsUnlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang="ja-JP";speechSynthesis.speak(u)}catch(e){}},{capture:true});
 const canSpeak=()=>{try{return "speechSynthesis" in window}catch(e){return false}};
 $("#total").textContent=ALL.length;
 $("#trail").innerHTML=ALL.map(()=>"<i></i>").join("");
@@ -139,7 +142,7 @@ function home(){
   app.innerHTML=`<section class="card screen">
     <h2>${fresh?"Let's learn verbs!":"Welcome back!"}</h2>
     <p>15 verbs and 12 example sentences with を. You'll pick meanings, fill in the verb, and say words and sentences into the microphone.</p>
-    <p style="font-size:14px">🎤 Works best in Chrome. Please allow the microphone when asked.</p><p>Items you get right are cleared for good. Missed ones come back next time. Clear all ${ALL.length} to win!</p>
+    <p style="font-size:14px">🎤 Works best in Chrome. Please allow the microphone when asked.<br>🔊 No sound? Turn off silent mode and turn up the volume.</p><p>Items you get right are cleared for good. Missed ones come back next time. Clear all ${ALL.length} to win!</p>
     <div class="big">${n}</div><p>items left</p>
     <div class="row"><button class="btn" id="go" type="button">${fresh?"Start":"Continue"} (${Math.min(ROUND,n)} questions)</button></div>
   </section>`;
@@ -194,26 +197,31 @@ function micQ(it){
     <div id="ans"></div>`,"Speaking");
   let tries=0,busy=false;
   $("#skip").onclick=()=>selfCheck(it);
+  let cur=null;
   $("#mic").onclick=()=>{
-    if(busy)return;
+    if(busy){try{cur&&cur.stop()}catch(e){}return}
+    try{speechSynthesis.cancel()}catch(e){}
     let rec;try{rec=new SR()}catch(e){micBroken=true;return selfCheck(it)}
-    rec.lang="ja-JP";rec.interimResults=true;rec.maxAlternatives=5;
-    busy=true;$("#mic").classList.add("on");$("#heard").textContent="Listening…";
-    let finals=[],got=false;
-    rec.onresult=e=>{const res=e.results[e.results.length-1];$("#heard").textContent="Heard: "+res[0].transcript;
+    cur=rec;rec.lang="ja-JP";rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
+    busy=true;$("#mic").classList.add("on");$("#heard").textContent="Starting the mic…";
+    let finals=[],got=false,last="",timer=null;
+    rec.onstart=()=>{$("#heard").textContent="Listening… speak now! (tap the mic again when you finish)";timer=setTimeout(()=>{try{rec.stop()}catch(e){}},8000)};
+    rec.onresult=e=>{const res=e.results[e.results.length-1];last=res[0].transcript;$("#heard").textContent="Heard: "+last;
       if(res.isFinal){got=true;for(let k=0;k<res.length;k++)finals.push(res[k].transcript)}};
     rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){micBroken=true;busy=false;$("#heard").textContent="The microphone isn't available, so let's check it yourself.";setTimeout(()=>selfCheck(it),900)}};
     rec.onend=()=>{
+      clearTimeout(timer);cur=null;
       $("#mic")&&$("#mic").classList.remove("on");busy=false;
       if(micBroken)return;
-      if(!got){$("#heard").textContent="I didn't catch that. Tap the mic and try again.";return}
+      if(!got&&last){got=true;finals.push(last)}
+      if(!got){$("#heard").textContent="I didn't hear anything. Tap the mic, wait for “speak now”, then talk.";return}
       const ok=finals.some(t=>it.ok.includes(norm(t)));
       tries++;
-      if(ok){$("#mic").disabled=true;$("#skip").remove();showAns(it);say(it.jp);result(it,true,true)}
+      if(ok){$("#mic").disabled=true;$("#skip").remove();showAns(it);sayLater(it.jp);result(it,true,true)}
       else if(tries<2){$("#heard").textContent="Heard: “"+finals[0]+"” — not quite. Try once more!"}
-      else{$("#mic").disabled=true;$("#skip").remove();$("#heard").textContent="Heard: “"+finals[0]+"”";showAns(it);say(it.jp);result(it,false,true)}
+      else{$("#mic").disabled=true;$("#skip").remove();$("#heard").textContent="Heard: “"+finals[0]+"”";showAns(it);sayLater(it.jp);result(it,false,true)}
     };
-    try{rec.start()}catch(e){busy=false;$("#mic").classList.remove("on")}
+    try{rec.start()}catch(e){busy=false;cur=null;$("#mic").classList.remove("on");$("#heard").textContent="The mic didn't start. Please tap it again."}
   };
 }
 function showAns(it){$("#ans").innerHTML=`<div class="answer"><b lang="ja">${it.jp}</b>${it.ro}<br>${canSpeak()?`<button class="speak" id="sp2" type="button">🔊 Listen</button>`:""}</div>`;const b=$("#sp2");if(b)b.onclick=()=>say(it.jp)}
