@@ -115,7 +115,8 @@ V.forEach(v=>v.ok=[v.jp,...VV[v.jp]].map(norm));
 S.forEach(x=>{const os=[x.obj,...OV[x.obj]].map(norm);x.ok=[];os.forEach(o=>x.verb.ok.forEach(vb=>x.ok.push(o+"を"+vb)))});
 const ALL=[...V,...S];
 const SR=(()=>{try{return window.SpeechRecognition||window.webkitSpeechRecognition||null}catch(e){return null}})();
-let micBroken=false;
+let micBroken=false,gRec=null;
+const IOS=(()=>{try{return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}catch(e){return false}})();
 const ROUND=10, KEY="verb-quest-mic-v1";
 const $=s=>document.querySelector(s), app=$("#app");
 let mem=new Set(), st={};
@@ -204,36 +205,42 @@ function micQ(it){
     <div id="ans"></div>`,"Speaking");
   let tries=0,busy=false;
   $("#skip").onclick=()=>selfCheck(it);
-  let cur=null;
-  const judge=heard=>{
+  let stalls=0;
+  const judge=(heard,fromMic)=>{const speakIt=()=>{if(!(IOS&&fromMic))sayLater(it.jp)};
     const ok=heard.some(t=>it.ok.includes(norm(t)));
     tries++;
     const fin=()=>{const mc=$("#mic");if(mc)mc.disabled=true;const f=$("#tf");if(f)f.remove();const o=document.querySelector(".or");if(o)o.remove();const sk=$("#skip");if(sk)sk.remove();showAns(it)};
-    if(ok){fin();sayLater(it.jp);result(it,true,true)}
+    if(ok){fin();speakIt();result(it,true,true)}
     else if(tries<2){$("#heard").textContent="Heard: “"+heard[0]+"” — not quite. Try once more!"}
-    else{fin();$("#heard").textContent="Heard: “"+heard[0]+"”";sayLater(it.jp);result(it,false,true)}
+    else{fin();$("#heard").textContent="Heard: “"+heard[0]+"”";speakIt();result(it,false,true)}
   };
   $("#tf").onsubmit=e=>{e.preventDefault();const v=$("#ti").value.trim();if(!v)return;$("#ti").value="";$("#ti").blur();judge([v])};
+  const stuck=()=>{const mc=$("#mic");if(mc)mc.classList.remove("on");busy=false;stalls++;
+    $("#heard").textContent="The mic seems stuck. Please use the keyboard's 🎤 below.";
+    if(stalls>=2&&IOS){micBroken=true;if(mc)mc.remove();const o=document.querySelector(".or");if(o)o.textContent="Answer with your keyboard's 🎤 dictation (or type it):"}};
   $("#mic").onclick=()=>{
-    if(busy){try{cur&&cur.stop()}catch(e){}return}
+    if(busy){try{gRec&&gRec.stop()}catch(e){}return}
     try{speechSynthesis.cancel()}catch(e){}
-    let rec;try{rec=new SR()}catch(e){micBroken=true;return selfCheck(it)}
-    cur=rec;rec.lang="ja-JP";rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
+    if(!gRec){try{gRec=new SR()}catch(e){micBroken=true;return stuck()}}
+    const rec=gRec;try{rec.abort()}catch(e){}
+    rec.lang="ja-JP";rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
     busy=true;$("#mic").classList.add("on");$("#heard").textContent="Starting the mic…";
-    let finals=[],got=false,last="",timer=null;
-    rec.onstart=()=>{$("#heard").textContent="Listening… speak now! (tap the mic again when you finish)";timer=setTimeout(()=>{try{rec.stop()}catch(e){}},8000)};
+    let finals=[],got=false,last="",timer=null,started=false,done=false;
+    const watchdog=setTimeout(()=>{if(!started&&!done){done=true;try{rec.abort()}catch(e){}gRec=null;stuck()}},3000);
+    rec.onstart=()=>{started=true;$("#heard").textContent="Listening… speak now! (tap the mic again when you finish)";timer=setTimeout(()=>{try{rec.stop()}catch(e){}},8000)};
     rec.onresult=e=>{const res=e.results[e.results.length-1];last=res[0].transcript;$("#heard").textContent="Heard: "+last;
       if(res.isFinal){got=true;for(let k=0;k<res.length;k++)finals.push(res[k].transcript)}};
-    rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){micBroken=true;busy=false;$("#heard").textContent="The microphone isn't available here. Please use the keyboard below.";const m=$("#mic");if(m)m.remove()}};
+    rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){micBroken=true;done=true;clearTimeout(watchdog);busy=false;$("#heard").textContent="The microphone isn't available here. Please use the keyboard below.";const m=$("#mic");if(m)m.remove()}};
     rec.onend=()=>{
-      clearTimeout(timer);cur=null;
+      clearTimeout(timer);clearTimeout(watchdog);
+      if(done&&!started)return;done=true;
       const mc=$("#mic");if(mc)mc.classList.remove("on");busy=false;
       if(micBroken)return;
       if(!got&&last){got=true;finals.push(last)}
       if(!got){$("#heard").textContent="I didn't hear anything. Tap the mic, wait for “speak now”, then talk.";return}
-      judge(finals);
+      judge(finals,true);
     };
-    try{rec.start()}catch(e){busy=false;cur=null;$("#mic").classList.remove("on");$("#heard").textContent="The mic didn't start. Please tap it again."}
+    try{rec.start()}catch(e){clearTimeout(watchdog);done=true;gRec=null;stuck()}
   };
   if(!SR||micBroken){$("#mic").remove();$("#heard").textContent="Answer with your keyboard's 🎤 dictation or by typing.";const o=document.querySelector(".or");if(o)o.remove()}
 }
